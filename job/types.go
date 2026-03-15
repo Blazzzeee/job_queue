@@ -64,9 +64,6 @@ func (j *Job) Transition(to JobState) error {
 	return nil
 }
 
-// TODO: enforce strict FSM transition
-// func (j *Job) Transition(to JobState) error
-
 type JobTimeInfo struct {
 	CreatedAt  time.Time
 	QueuedAt   *time.Time
