@@ -17,7 +17,6 @@ type Queue struct {
 	done chan struct{}
 }
 
-// TODO: maybe add context later
 func NewQueue(size int) *Queue {
 	if size <= 0 {
 		fmt.Println("queue size cannot be negative")
@@ -53,6 +52,9 @@ func (q *Queue) Dequeue() (*Job, error) {
 			return nil, ErrQueueEmpty
 		}
 		return job, nil
+
+	default:
+		return nil, ErrQueueEmpty
 	}
 
 }

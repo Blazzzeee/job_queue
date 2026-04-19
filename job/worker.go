@@ -1,13 +1,12 @@
 package job
 
 import (
-	"context"
 	"fmt"
 	"os/exec"
 	"sync"
 )
 
-const DEFAULT_WORKERS = 18
+const DEFAULT_WORKERS = 1
 
 // the pool only recieves singular view
 // of what to execute via Dispatch API
@@ -68,7 +67,7 @@ func (wp *WorkerPool) WorkerLoop(id int) {
 			// TODO: error logs
 			return
 		}
-		wp.execute(task)
+		wp.Execute(task)
 
 	}
 }
@@ -78,7 +77,7 @@ func (wp *WorkerPool) WorkerLoop(id int) {
 // This call is a blocking call ,
 // meaning that the number of commands that
 // can run at a time depends on the number of go routines
-func (wp *WorkerPool) execute(job *Job) {
+func (wp *WorkerPool) Execute(job *Job) {
 
 	// skip timed out jobs and cancelled jobs
 	if job.State == StateCancelled || job.State == StateTimeout {

@@ -11,7 +11,7 @@ import (
 
 const outputString = "Hello World"
 
-func MakeJob() *Job {
+func makeJob() *Job {
 	return &Job{Id: ID("one"), Cmd: []string{"echo", outputString}}
 }
 
@@ -50,7 +50,7 @@ func WorkerResultValidate(
 // Tests
 // TestInit
 func TestWorkerPoolInit(t *testing.T) {
-	pool := NewWorkerPool(10)
+	pool := NewWorker(10)
 	pool.Start()
 	defer pool.Shutdown()
 
@@ -62,8 +62,8 @@ func TestWorkerPoolInit(t *testing.T) {
 		t.Fatal("channel init failed")
 	}
 
-	pool2 := NewWorkerPool(-2)
-	pool3 := NewWorkerPool(0)
+	pool2 := NewWorker(-2)
+	pool3 := NewWorker(0)
 	pool2.Start()
 	defer pool2.Shutdown()
 	pool3.Start()
@@ -74,7 +74,7 @@ func TestWorkerPoolInit(t *testing.T) {
 	}
 
 	// make sure negative workerPoolSize works
-	job := MakeJob()
+	job := makeJob()
 	pool2.Dispatch(context.TODO(), job)
 
 	WorkerResultValidate(t, job, pool2.Results, nil, false)
@@ -82,7 +82,7 @@ func TestWorkerPoolInit(t *testing.T) {
 
 // TestShutdown
 func TestWorkerShutdown(t *testing.T) {
-	pool := NewWorkerPool(10)
+	pool := NewWorker(10)
 
 	pool.Start()
 
@@ -92,22 +92,22 @@ func TestWorkerShutdown(t *testing.T) {
 
 // TestDispatch returns output in results channel
 func TestDispatch(t *testing.T) {
-	pool := NewWorkerPool(1)
+	pool := NewWorker(1)
 	pool.Start()
 	defer pool.Shutdown()
 
-	job := MakeJob()
+	job := makeJob()
 	pool.Dispatch(context.TODO(), job)
 
 	WorkerResultValidate(t, job, pool.Results, nil, false)
 }
 
 func TestExecCapturesStdout(t *testing.T) {
-	pool := NewWorkerPool(1)
+	pool := NewWorker(1)
 	pool.Start()
 	defer pool.Shutdown()
 
-	job := MakeJob()
+	job := makeJob()
 	pool.Dispatch(context.TODO(), job)
 
 	WorkerResultValidate(t, job, pool.Results, func(res *WorkerResult) {
@@ -123,7 +123,7 @@ func TestExecCapturesStdout(t *testing.T) {
 }
 
 func TestDispatchFailureCapturesStderrAndExitCode(t *testing.T) {
-	pool := NewWorkerPool(1)
+	pool := NewWorker(1)
 	pool.Start()
 	defer pool.Shutdown()
 
@@ -150,14 +150,14 @@ func TestDispatchFailureCapturesStderrAndExitCode(t *testing.T) {
 // Test concurrent dispatch works
 func TestWorkerConcurrency(t *testing.T) {
 
-	pool := NewWorkerPool(10)
+	pool := NewWorker(10)
 	pool.Start()
 	defer pool.Shutdown()
 
 	total := 20
 	for i := range total {
 
-		job := MakeJob()
+		job := makeJob()
 		job.Id = ID(fmt.Sprint(i))
 		pool.Dispatch(context.TODO(), job)
 	}

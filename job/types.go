@@ -94,13 +94,13 @@ type Job struct {
 
 // TOOD: move this to consumer
 // This component is responsible for decision making
-type Runner interface {
-	Submit(ctx context.Context, cmd []string, options Options) (ID, error)
-	Get(id ID) (*Job, error)
-	Cancel(ctx context.Context, id ID) error
-	List(ctx context.Context) []*Job
-	Shutdown(ctx context.Context) error
-}
+// type Runner interface {
+// 	Submit(ctx context.Context, cmd []string, options Options) (ID, error)
+// 	Get(id ID) (*Job, error)
+// 	Cancel(ctx context.Context, id ID) error
+// 	List(ctx context.Context) []*Job
+// 	Shutdown(ctx context.Context) error
+// }
 
 // Just takes a job and executes it blindly
 // the context should provide other things like cancellation

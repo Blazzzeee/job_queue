@@ -92,7 +92,7 @@ func (store *JobStore) Pop(id ID) (*Job, error) {
 	return j, nil
 }
 
-// Return sall jobs in the storw
+// Returns all jobs in the store
 func (store *JobStore) GetAll() []*Job {
 	store.mu.RLock()
 	defer store.mu.RUnlock()
