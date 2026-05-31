@@ -23,6 +23,7 @@
           gotools
           golangci-lint
           delve
+          graphviz
         ];
 
         shellHook = ''

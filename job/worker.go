@@ -6,7 +6,7 @@ import (
 	"sync"
 )
 
-const DEFAULT_WORKERS = 1
+const DEFAULT_WORKERS = 10
 
 // the pool only recieves singular view
 // of what to execute via Dispatch API
@@ -19,6 +19,7 @@ type WorkerPool struct {
 	Results  chan *WorkerResult
 	wg       sync.WaitGroup
 	stopOnce sync.Once
+	Events   chan *Event
 }
 
 type WorkerResult struct {
@@ -27,7 +28,7 @@ type WorkerResult struct {
 	Output string
 }
 
-func NewWorker(maxWorkers int) *WorkerPool {
+func NewWorkerPool(maxWorkers int) *WorkerPool {
 	if maxWorkers <= 0 {
 		fmt.Println("WARN: Atleast one worker needed , using fallback: ", DEFAULT_WORKERS)
 		maxWorkers = DEFAULT_WORKERS
@@ -81,6 +82,7 @@ func (wp *WorkerPool) Execute(job *Job) {
 
 	// skip timed out jobs and cancelled jobs
 	if job.State == StateCancelled || job.State == StateTimeout {
+		fmt.Println("WorkerPool: Cancelled/Timedout job will be skipped: ", job.Id)
 		return
 	}
 
@@ -107,6 +109,11 @@ func (wp *WorkerPool) Execute(job *Job) {
 		Output: string(output),
 	}
 
-	wp.Results <- res
+	ev := &Event{
+		Type:   EventResult,
+		JobId:  job.Id,
+		Result: res,
+	}
+	wp.Events <- ev
 
 }

@@ -3,6 +3,7 @@ package job
 import (
 	"errors"
 	"fmt"
+	"log"
 	"sync"
 )
 
@@ -121,7 +122,9 @@ func (store *JobStore) Update(id ID, callback func(j *Job) error) error {
 	}
 
 	// allow requested update
+	log.Println("STORE: Processing callback for job: ", job.Id)
 	err := callback(job)
+	log.Println("STORE: Finished callback for job: ", job.Id)
 
 	if err != nil {
 		return fmt.Errorf("job update failed: %w", err)

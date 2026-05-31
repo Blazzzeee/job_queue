@@ -26,7 +26,11 @@ type Event struct {
 	Result *WorkerResult
 	// caller waits on this
 	// TODO: Why do we need this ?
-	Reply chan *any
+}
+
+type Worker interface {
+	// we shouldnt do a round trip of worker results
+	// so events are pushed instead
 }
 
 // the consumer should start the event loop
@@ -34,8 +38,7 @@ type Runner struct {
 	Store  *JobStore
 	queue  *Queue
 	worker *WorkerPool
-	Result <-chan *WorkerResult
-	events chan *Event
+	Events chan *Event
 }
 
 // TODO: use this interface for type safety
@@ -50,16 +53,17 @@ func NewRunner() *Runner {
 
 	runner := &Runner{
 		queue:  NewQueue(queueSize),
-		worker: NewWorker(queueSize),
+		worker: NewWorkerPool(10),
 		Store:  NewStore(),
 		// TODO: Deal with size in a better way
-		events: make(chan *Event, queueSize),
+		Events: make(chan *Event, queueSize),
 	}
 
-	runner.Result = runner.worker.Results
+	// runner.Events = runner.worker.Results
 	// Link up the queue buffer to worker job buffer
 	// (recieve only at worker end)
 	runner.worker.jobs = runner.queue.buf
+	runner.worker.Events = runner.Events
 	runner.worker.Start()
 	fmt.Println("Started worker pool...")
 
@@ -125,7 +129,7 @@ func (runner *Runner) Cancel(ctx context.Context, id ID) error {
 	ev := &Event{Type: EventCancel, JobId: id}
 
 	select {
-	case runner.events <- ev:
+	case runner.Events <- ev:
 		return nil
 
 	default:
@@ -142,11 +146,12 @@ func JobId() ID {
 }
 
 func (r *Runner) loop(ctx context.Context) {
+	// TODO: Deal with timers in a better way
 	timers := map[ID]*time.Timer{}
 
 	for {
 		select {
-		case ev := <-r.events:
+		case ev := <-r.Events:
 
 			switch ev.Type {
 
@@ -158,7 +163,7 @@ func (r *Runner) loop(ctx context.Context) {
 				}
 
 				// The transition will handle if we can mark it cancelled
-				// the worker must check at time of execution if this can be done or not
+				// the worker must check at time of execution if job can be executed or not
 				r.Store.Update(ev.JobId, func(j *Job) error {
 					return j.Transition(StateCancelled)
 				})
@@ -169,8 +174,6 @@ func (r *Runner) loop(ctx context.Context) {
 					t.Stop()
 					delete(timers, ev.JobId)
 				}
-
-				ev.Reply <- nil
 
 			case EventTimeout:
 				// the worker will pick it up from queue and exit instantly
@@ -188,30 +191,25 @@ func (r *Runner) loop(ctx context.Context) {
 				job, err := r.Store.Get(ev.JobId)
 
 				if err != nil {
-					// send reply to sender
+					// TODO: this should fail verbosely instead
 				}
 
-				if ev.Result.Err != nil && job.Attempts < job.Options.MaxRetries {
+				if ev.Result.Err == nil {
+					r.Store.Update(job.Id, func(j *Job) error {
+						return j.Transition(StateSuccess)
+					})
+				} else if ev.Result.Err != nil && job.Attempts < job.Options.MaxRetries {
 					r.Store.Update(job.Id, func(j *Job) error {
 						j.Attempts++
 						return nil
 					})
 					r.queue.Enqueue(job)
-				} else if ev.Result.Err == nil {
-					r.Store.Update(job.Id, func(j *Job) error {
-						return j.Transition(StateSuccess)
-					})
 				} else {
 					r.Store.Update(job.Id, func(j *Job) error {
 						return j.Transition(StateFailed)
 					})
 				}
 			}
-
-		// this adds buffer , but it removes circular depdency from the worker
-		// we are reinjecting the event here , instead we should allow the worker to inject the event here
-		case res := <-r.worker.Results:
-			r.events <- &Event{Type: EventResult, Result: res, JobId: res.JobID}
 		}
 
 	}
